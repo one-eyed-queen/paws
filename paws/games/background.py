@@ -1,12 +1,50 @@
 from __future__ import annotations
 
 import json
+import socket
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from .. import config
 from ..paths import paws_home
 from .apply import apply_plan
 from .plan import _in_library, plan_add
+
+SCAN_COOLDOWN = 3600.0  # once it's scanned a big library over the network, don't pay that again every single start
+
+
+def _scan_stamp_path():
+    return paws_home() / "bg_add_last.json"
+
+
+def _scan_cooled_down() -> bool:
+    try:
+        at = json.loads(_scan_stamp_path().read_text()).get("at", 0)
+    except (OSError, ValueError, AttributeError):
+        return False
+    return time.time() - at < SCAN_COOLDOWN
+
+
+def _mark_scanned() -> None:
+    try:
+        path = _scan_stamp_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"at": time.time()}))
+    except OSError:
+        pass
+
+
+def _online(timeout: float = 2.0) -> bool:
+    """one cheap tcp connect, not a real request: a dead connection fails this in milliseconds, so the
+    whole missing-games scan can bail before it spends real time walking hundreds of depots through
+    individually-timed-out lookups on a machine that has no route to steam at all right now"""
+    for host in ("api.steampowered.com", "store.steampowered.com"):
+        try:
+            with socket.create_connection((host, 443), timeout=timeout):
+                return True
+        except OSError:
+            continue
+    return False
 
 DEPOT_SECTIONS = ("ManifestIds", "DecryptionKeys", "AdditionalDepots")  # keyed by depot
 APP_SECTIONS = ("AppIds", "AdditionalApps", "AdditionalPackageApps", "AppTokens", "DlcData")  # by hand or older paws
@@ -153,14 +191,19 @@ def name_rows() -> bool:
 
 
 def run(report=None) -> list[str]:
-    """what paws does at every start: add games that are missing, then put names and order on the config rows"""
+    """what paws does at every start: add games that are missing, then put names and order on the config rows.
+    the missing-games part is network bound and a big library can mean hundreds of lookups, so it only
+    actually runs once per SCAN_COOLDOWN - every start still gets the cheap local fixups below"""
     from .. import settings
     if not settings.get_setting("auto_add_games") or settings.missing_reason():
         return []
     from ..steam.sync import restore
     from .download import unblock
 
-    added = add_missing(report)
+    added = []
+    if not _scan_cooled_down() and _online():
+        added = add_missing(report)
+        _mark_scanned()
     try:
         from .download import demote_private_apps, drop_private_sections
 
