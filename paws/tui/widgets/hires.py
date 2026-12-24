@@ -64,7 +64,9 @@ if _probe_wanted():
             _patch_windows_probe()
         import textual_image._terminal as _probe
 
-        _probe._PROBE_TIMEOUT = 0.7
+        # a reply that comes after we stopped listening is read as keypresses, so wait long enough for a busy machine.
+        # it only costs time on a terminal that never answers
+        _probe._PROBE_TIMEOUT = 0.7 if sys.platform == "win32" else 5.0
         from textual_image._terminal import get_cell_size
         from textual_image.renderable import Image as _Renderable
         from textual_image.renderable import SixelImage, TGPImage
