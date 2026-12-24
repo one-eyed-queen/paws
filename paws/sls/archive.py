@@ -53,16 +53,9 @@ def _extract_tar(archive: Path, destination: Path) -> bool:
         with tarfile.open(fileobj=opener, mode=mode) if opener else tarfile.open(archive, mode=mode) as t:
             _safe_extract(t, destination)
     finally:
-        if opener is not None and hasattr(opener, "close"):
-            try:
-                opener.close()
-            except Exception:
-                pass
-        if fobj is not None and hasattr(fobj, "close"):
-            try:
-                fobj.close()
-            except Exception:
-                pass
+        for stream in (opener, fobj):
+            if stream is not None:
+                stream.close()
     return True
 
 
@@ -80,6 +73,13 @@ def _safe_extract(tar: tarfile.TarFile, destination: Path):
         tar.extract(member, destination)
 
 
+def _seven_zip(archive: Path, destination: Path) -> bool:
+    exe = shutil.which("7z") or shutil.which("7zz") or shutil.which("7za")
+    if not exe:
+        return False
+    return subprocess.run([exe, "x", "-y", f"-o{destination}", str(archive)], capture_output=True).returncode == 0
+
+
 def extract_archive(archive: Path, destination: Path):
     destination.mkdir(parents=True, exist_ok=True)
     lowered = archive.name.lower()
@@ -90,11 +90,8 @@ def extract_archive(archive: Path, destination: Path):
     if is_tar_name(lowered):
         if _extract_tar(archive, destination):
             return
-        exe = shutil.which("7z") or shutil.which("7zz") or shutil.which("7za")
-        if exe:
-            r = subprocess.run([exe, "x", "-y", f"-o{destination}", str(archive)], capture_output=True)
-            if r.returncode == 0:
-                return
+        if _seven_zip(archive, destination):
+            return
         raise SlsError(f"cannot extract {archive.name}: install python zstandard or the zstd binary")
     try:
         import py7zr
@@ -102,15 +99,10 @@ def extract_archive(archive: Path, destination: Path):
         with py7zr.SevenZipFile(archive) as z:
             z.extractall(destination)
         return
-    except ImportError:
+    except Exception:  # not installed, or a .rar or a method it can't read: the programs below might
         pass
-    except Exception:
-        pass
-    exe = shutil.which("7z") or shutil.which("7zz") or shutil.which("7za")
-    if exe:
-        r = subprocess.run([exe, "x", "-y", f"-o{destination}", str(archive)], capture_output=True)
-        if r.returncode == 0:
-            return
+    if _seven_zip(archive, destination):
+        return
     if shutil.which("bsdtar"):  # 7z builds without rar support exist, bsdtar reads it either way
         r = subprocess.run(["bsdtar", "-xf", str(archive), "-C", str(destination)], capture_output=True)
         if r.returncode == 0:
