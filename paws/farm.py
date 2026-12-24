@@ -7,16 +7,15 @@ plugin reports. the plugin also drops the idle when paws stops heartbeating the 
 closing paws ends the farm even without a stop.
 
 files in SLSsteam's cache, shared with the plugin:
-    farm-now.txt     appid<TAB>minutes<TAB>heartbeat   paws writes, empty = stop
-    farm-status.txt  appid / applied / updated         the plugin writes
-    farm-games.txt   appid<TAB>name                    the plugin writes (owned AND in library)
+    farm-now.txt     appid<TAB>minutes<TAB>heartbeat<TAB>name   paws writes, empty = stop
+    farm-status.txt  appid / applied / updated                  the plugin writes
+    farm-cards.txt   appid<TAB>name                             paws writes, the games that have cards
+    farm-games.txt   appid<TAB>name                             the plugin writes, the ones of those you own
 """
 
 from __future__ import annotations
 
-import html
 import json
-import re
 import threading
 import time
 from pathlib import Path
@@ -25,64 +24,9 @@ from .paths import paws_home
 
 STATE = paws_home() / "farm.json"
 STOP = paws_home() / "farm.stop"
-BADGES = "https://steamcommunity.com/profiles/{}/badges/"
+UNLOCKED = ("AdditionalApps", "AdditionalPackageApps")
 HEARTBEAT = 15.0  # seconds between request refreshes. the plugin drops it after two minutes without one
 _STOP = threading.Event()
-
-_ROW = re.compile(r'(?=<div[^>]+class="badge_row)')
-_GAMECARDS = re.compile(r"gamecards/(\d+)/")
-_DROPS = re.compile(r"(\d+)\s+card\s+drops?\s+remaining", re.I)
-_NAME = re.compile(r'class="badge_title"[^>]*>\s*([^<]+)', re.I)
-
-
-def current_steam_id() -> str | None:
-    """the signed-in account: steam's loginusers.vdf marks the most recent one, else a cached ticket"""
-    from .steam.find import find_steam
-
-    st = find_steam()
-    if st is not None and st.root:
-        try:
-            text = (Path(st.root) / "config/loginusers.vdf").read_text(errors="replace")
-        except OSError:
-            text = ""
-        for found in re.finditer(r'"(\d{17})"\s*\{([^}]*)\}', text):
-            if re.search(r'"MostRecent"\s+"1"', found.group(2)):
-                return found.group(1)
-    from .sls import tickets
-
-    for ticket in tickets.list_tickets():
-        if ticket.steam_id.isdigit() and ticket.steam_id != "0":
-            return ticket.steam_id
-    return None
-
-
-def parse_badges(text: str) -> list[dict]:
-    """[{appid, name, drops}] for the game badges with card drops left"""
-    out = []
-    for chunk in _ROW.split(text or ""):
-        link, left = _GAMECARDS.search(chunk), _DROPS.search(chunk)
-        if not link or not left:
-            continue
-        name = _NAME.search(chunk)
-        out.append(
-            {
-                "appid": link.group(1),
-                "name": html.unescape(name.group(1)).strip() if name else "",
-                "drops": int(left.group(1)),
-            }
-        )
-    return out
-
-
-def drops(steam_id: str | None = None) -> list[dict]:
-    """games with card drops remaining, from the public badge page"""
-    from .util import http
-
-    sid = steam_id or current_steam_id()
-    if not sid:
-        raise ValueError("can't tell your steam id: log into steam once, or pass --steamid")
-    text = http.get_text(BADGES.format(sid), timeout=15)
-    return parse_badges(text)
 
 
 def cache_dir() -> Path | None:
@@ -92,31 +36,53 @@ def cache_dir() -> Path | None:
     return Path(found) if found else None
 
 
-def plugin_games() -> list[dict] | None:
-    """the owned-and-in-library list cardfarm.lua wrote, or None when the plugin isn't installed.
+def owned_from_plugin(cards: dict[str, str]) -> set[str] | None:
+    """the card games this account owns, or None while cardfarm.lua hasn't answered.
 
-    the plugin asks steam itself (CUser:isSubscribed) for every app in the library, so this is
-    the exact set that can be farmed - better than the badge page, which only knows about card
-    drops and needs a public profile
-    """
+    steam is the only one that knows for sure, so paws writes down which games it's about and the
+    plugin, inside steam, answers within a few seconds of steam being signed in"""
     directory = cache_dir()
     if directory is None:
         return None
+    asked, answer = directory / "farm-cards.txt", directory / "farm-games.txt"
+    text = "".join(f"{appid}\t{_one_line(name)}\n" for appid, name in sorted(cards.items(), key=lambda c: int(c[0])))
     try:
-        lines = (directory / "farm-games.txt").read_text(errors="replace").splitlines()
+        if not asked.exists() or asked.read_text(errors="replace") != text:
+            asked.write_text(text)
+        if answer.stat().st_mtime < asked.stat().st_mtime:
+            return None
+        found = answer.read_text(errors="replace")
     except OSError:
         return None
-    rows = []
-    for line in lines:
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        appid, _, name = line.partition("\t")
-        if appid.strip().isdigit():
-            rows.append({"appid": appid.strip(), "name": name.strip(), "drops": "?"})
-    return rows
+    if found.startswith("#"):  # written by the first cardfarm.lua, which only looked at installed games
+        return None
+    return {line.partition("\t")[0] for line in found.splitlines()}
 
 
-def request(appid: str | int | None = None, minutes: float = 30.0) -> Path:
+def games() -> tuple[list[dict], bool]:
+    """the games you own that have trading cards, and whether steam itself confirmed the list.
+
+    without the plugin's answer it's a guess: what steam has settings for on this pc, minus what
+    SLSsteam unlocks. how many drops a game has left isn't in here, steam only tells the account's
+    owner that, on the signed-in badge page"""
+    from .config import get_list
+    from .steam.appinfo import card_games
+    from .steam.library import owned_appids
+
+    cards = card_games()
+    owned = owned_from_plugin(cards) if cards else None
+    confirmed = owned is not None
+    if owned is None:
+        owned = owned_appids() - {appid for section in UNLOCKED for appid in get_list(section)}
+    rows = [{"appid": appid, "name": name} for appid, name in cards.items() if appid in owned]
+    return sorted(rows, key=lambda row: row["name"].lower()), confirmed
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split())
+
+
+def request(appid: str | int | None = None, minutes: float = 30.0, name: str = "") -> Path:
     """ask cardfarm.lua to idle this game (None = stop). it writes IdleStatus and reloads SLSsteam"""
     directory = cache_dir()
     if directory is None:
@@ -125,7 +91,7 @@ def request(appid: str | int | None = None, minutes: float = 30.0) -> Path:
     if appid in (None, "", 0, "0"):
         target.write_text("")
     else:
-        target.write_text(f"{appid}\t{minutes:g}\t{int(time.time())}\n")
+        target.write_text(f"{appid}\t{minutes:g}\t{int(time.time())}\t{_one_line(name)}\n")
     return target
 
 
@@ -206,7 +172,7 @@ def run(queue: list[dict], minutes: float = 30, cycles: int = 1, say=print) -> d
                 say(f"[{index + 1}/{len(state['queue'])}] idling {game['appid']} {game['name']} for {minutes:g} min")
                 end = time.time() + minutes * 60
                 while time.time() < end and not stopped():
-                    request(game["appid"], minutes)  # the heartbeat: no paws, no idle
+                    request(game["appid"], minutes, game["name"])  # the heartbeat: no paws, no idle
                     time.sleep(HEARTBEAT)
                 request(None)
             if stopped() or cycles <= 1:

@@ -41,7 +41,7 @@ class FarmScreen(Screen):
                     yield Static("", id="farm-img")
         with Horizontal(id="farm-actions"):
             yield Input(value="30", placeholder="minutes per game", id="in-farm-minutes")
-            yield Button("Refresh drops", id="b-farm-refresh")
+            yield Button("Refresh", id="b-farm-refresh")
             yield Button("Start farming", id="b-farm-start", variant="primary")
             yield Button("Stop", id="b-farm-stop", variant="error")
         yield Static("", id="farm-out", classes="panel")
@@ -49,12 +49,12 @@ class FarmScreen(Screen):
 
     def on_mount(self):
         table = self.query_one("#farm-table", DataTable)
-        table.add_columns("pick", "appid", "drops", "game")
+        table.add_columns("pick", "appid", "game")
         self._rows: list[dict] = []
         self._picked: set[str] = set()
         self._pending_url = ""
-        self._say("[#9db0e0]reading your badge page...[/]")
-        self._load_drops()  # filled on open: an empty scroll with nothing in it is not a list
+        self._say("[#9db0e0]looking for games with cards...[/]")
+        self._load_games()  # filled on open: an empty scroll with nothing in it is not a list
 
     def _say(self, text: str):
         self.query_one("#farm-out", Static).update(text)
@@ -65,52 +65,37 @@ class FarmScreen(Screen):
         except ValueError:
             return 30.0
 
-    @work(thread=True, exclusive=True, group="farm-drops")
-    def _load_drops(self):
-        # the SLSsteam plugin first: it asks steam which library apps the account owns, so it's exact
-        rows = farm.plugin_games()
-        note = ""
-        if rows:
-            note = f"[#9db0e0]{len(rows)} game(s) from cardfarm.lua (in your library and owned by your account)[/]"
+    @work(thread=True, exclusive=True, group="farm-games")
+    def _load_games(self):
+        rows, confirmed = farm.games()
+        if not rows:
+            note = "none of your games have trading cards, as far as steam's cache on this pc knows"
+        elif confirmed:
+            note = f"{len(rows)} of your games have trading cards"
         else:
-            try:
-                rows = farm.drops()
-            except (ValueError, OSError) as error:
-                rows, note = [], f"[#ff7a8a]{error}[/]"
-            if rows:
-                note = ""
-            elif not note:
-                note = "[#9db0e0]badge page had nothing - showing your library, drops unknown[/]"
-                try:
-                    from ...steam.library import installed_games, owned_appids
+            note = (
+                f"{len(rows)} games with trading cards, going by this pc. for the exact list keep steam "
+                "running with cardfarm.lua, then press refresh"
+            )
+        self.app.call_from_thread(self._show_games, rows, f"[#9db0e0]{note}[/]")
 
-                    owned = owned_appids()
-                    rows = [
-                        {"appid": appid, "name": name, "drops": "?"}
-                        for appid, name in sorted(installed_games().items(), key=lambda r: r[1].lower())
-                        if appid in owned
-                    ]
-                except OSError:
-                    rows = []
-        self.app.call_from_thread(self._show_drops, rows, note)
-
-    def _show_drops(self, rows: list[dict], note: str = ""):
+    def _show_games(self, rows: list[dict], note: str):
         table = self.query_one("#farm-table", DataTable)
         table.clear()
         self._rows = rows
         self._picked = {r["appid"] for r in rows if r["appid"] in self._picked}
         for row in rows:
-            table.add_row("✓" if row["appid"] in self._picked else "", row["appid"], str(row["drops"]), row["name"])
+            table.add_row("✓" if row["appid"] in self._picked else "", row["appid"], row["name"])
         if rows:
             table.focus()
             table.move_cursor(row=0)
             self._show_row(0)
-        self._say(note or (f"{len(rows)} game(s) - space picks, start farms them" if rows else "nothing to farm"))
+        self._say(note)
 
     @on(Button.Pressed, "#b-farm-refresh")
     def _refresh(self):
-        self._say("[#9db0e0]reading your badge page...[/]")
-        self._load_drops()
+        self._say("[#9db0e0]looking for games with cards...[/]")
+        self._load_games()
 
     @on(DataTable.RowHighlighted, "#farm-table")
     def _row_moved(self, ev: DataTable.RowHighlighted):
@@ -122,7 +107,7 @@ class FarmScreen(Screen):
         found = self._rows[row]
         self.query_one("#farm-info", Static).update(
             f"[b]{found['name'] or found['appid']}[/b]\n"
-            f"[#9db0e0]appid {found['appid']} · {found['drops']} drop(s) left[/]\n"
+            f"[#9db0e0]appid {found['appid']}[/]\n"
             f"[#9db0e0]{'picked' if found['appid'] in self._picked else 'space picks it'}[/]"
         )
         self._show_image(HEADER.format(appid=found["appid"]))
@@ -169,7 +154,7 @@ class FarmScreen(Screen):
             self._say("[#ffd75f]refresh the list first[/]")
             return
         self._farm([{"appid": r["appid"], "name": r["name"]} for r in chosen], self._minutes())
-        self.app.push_screen(FarmProgress(self._rows))
+        self.app.push_screen(FarmProgress())
 
     @work(thread=True, exclusive=True, group="farm-run")
     def _farm(self, queue: list[dict], minutes: float):
@@ -185,16 +170,9 @@ class FarmScreen(Screen):
 
 
 class FarmProgress(ModalScreen[None]):
-    """the popup while a farm runs: the idle status the plugin applied, the card %, and stop"""
+    """the popup while a farm runs: the idle status the plugin applied, the time done, and stop"""
 
     BINDINGS = [Binding("escape", "close", "close")]
-
-    def __init__(self, rows=None, **kwargs):
-        super().__init__(**kwargs)
-        self._drops = {str(r["appid"]): r["drops"] for r in (rows or []) if isinstance(r.get("drops"), int)}
-        self._started: dict[str, int] = {}
-        self._last_refresh = 0.0
-        self._stopped = False
 
     def compose(self) -> ComposeResult:
         with Container(id="modal-info"):
@@ -227,42 +205,15 @@ class FarmProgress(ModalScreen[None]):
         idle = "[#9db0e0]idle off[/]" if not applied else f"SLSsteam idling [b]{applied}[/b]"
         if applied and appid and str(applied) != appid:
             idle += " [#ffd75f](plugin catching up)[/]"
-        started = self._started.setdefault(appid, self._drops.get(appid)) if appid else None
-        left = self._drops.get(appid) if started else None
-        if started and left is not None:
-            pct = max(0.0, min(100.0, (started - left) / started * 100))
-            cards = f"cards: [#5ff0a0]{started - left}/{started} ({pct:.0f}%)[/]"
-            if pct >= 100 and not self._stopped:
-                self._stopped = True
-                farm.stop()  # nothing left to drop for it
-        else:
-            cards = f"[#9db0e0]{pct:.0f}% of this game's minutes[/]"
         bar.progress = pct
         text.update(
             f"[b]{current.get('appid', '?')}[/b] {current.get('name', '')}\n"
-            f"{idle}\n{cards}\n"
+            f"{idle}\n[#9db0e0]{pct:.0f}% of this game's minutes[/]\n"
             f"[#9db0e0]{int(state.get('index', 0)) + 1}/{len(state.get('queue') or [])} in the list[/]"
         )
-        if time.time() - self._last_refresh > 60:
-            self._last_refresh = time.time()
-            self._refresh_cards()
-
-    @work(thread=True, exclusive=True, group="farm-cards")
-    def _refresh_cards(self):
-        try:
-            rows = farm.drops()
-        except (ValueError, OSError):
-            return
-        fresh = {str(r["appid"]): r["drops"] for r in rows}
-        self.app.call_from_thread(self._got_cards, fresh)
-
-    def _got_cards(self, fresh: dict):
-        for appid in list(self._started):
-            self._drops[appid] = fresh.get(appid, 0)  # not on the page any more = no drops left
 
     @on(Button.Pressed, "#fp-stop")
     def _stop(self):
-        self._stopped = True
         farm.stop()
         self._tick()
 

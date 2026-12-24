@@ -9,16 +9,14 @@ NAME = "farm"
 
 
 def add_parser(subparsers, common):
-    p = subparsers.add_parser(NAME, help="farm steam trading cards by idling the games that still have drops", parents=[common])
+    p = subparsers.add_parser(NAME, help="farm steam trading cards by idling the games that have them", parents=[common])
     sp = p.add_subparsers(dest="farm_command")
-    listing = sp.add_parser("list", parents=[common], help="games with card drops left (your public badge page)")
-    listing.add_argument("--steamid", help="the account to ask about (default: the signed-in one)")
+    sp.add_parser("list", parents=[common], help="your games that have trading cards")
     running = sp.add_parser("run", parents=[common], help="idle each game for a while, one at a time")
-    running.add_argument("appids", nargs="*", help="games to farm (default with --all: everything with drops left)")
-    running.add_argument("--all", action="store_true", help="take the list from your badge page")
+    running.add_argument("appids", nargs="*", help="games to farm (or use --all)")
+    running.add_argument("--all", action="store_true", help="every game of yours that has cards")
     running.add_argument("--minutes", type=float, default=30, help="minutes per game (default 30)")
     running.add_argument("--cycles", type=int, default=1, help="go round the list this many times")
-    running.add_argument("--steamid", help="with --all: the account to ask about")
     sp.add_parser("status", parents=[common], help="what's being farmed right now")
     sp.add_parser("stop", parents=[common], help="stop a farm started in another terminal")
     return p
@@ -31,24 +29,24 @@ def _queue(args) -> list[dict]:
         names = installed_games()
         return [{"appid": str(a), "name": names.get(str(a), "")} for a in args.appids]
     if args.all:
-        return farm.drops(args.steamid)
-    raise ValueError("give appids to farm, or --all to use the games with drops left (`paws farm list`)")
+        return farm.games()[0]
+    raise ValueError("give appids to farm, or --all for every game that has cards (`paws farm list`)")
 
 
 def run(args) -> int:
     action = getattr(args, "farm_command", None) or "status"
     try:
         if action == "list":
-            rows = farm.drops(args.steamid)
+            rows, _ = farm.games()
             if args.json:
                 print(json.dumps(rows))
                 return 0
             if not rows:
-                print("no card drops left (or the profile isn't public)")
+                print("no games with trading cards found")
                 return 0
-            print(f"{'appid':<10} {'drops':<6} game")
+            print(f"{'appid':<10} game")
             for row in rows:
-                print(f"{row['appid']:<10} {row['drops']:<6} {row['name']}")
+                print(f"{row['appid']:<10} {row['name']}")
             return 0
         if action == "run":
             queue = _queue(args)

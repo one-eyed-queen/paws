@@ -142,7 +142,7 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "farm",
         "Card Farmer",
-        "Idle the games that still have trading card drops",
+        "Idle your games that have trading cards",
         "card",
         "farm cards",
         "screens.farm",
