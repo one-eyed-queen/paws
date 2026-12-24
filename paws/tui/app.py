@@ -9,6 +9,7 @@ import time
 
 from textual import events
 from textual.app import App
+from textual.await_complete import AwaitComplete
 from textual.binding import Binding
 from textual.css.query import NoMatches
 from textual.filter import NoColor
@@ -186,6 +187,20 @@ class PawsApp(App):
             if SettingsScreen in stack:
                 await self.push_screen(SettingsScreen(settings_row))
         self.force_full_repaint()
+
+    def pop_screen(self) -> AwaitComplete:
+        """a screen closed before it finished opening has no widgets yet, and its on_mount would crash looking for them"""
+        opening = self.screen
+        if opening.is_mounted:
+            return super().pop_screen()
+        close = super().pop_screen
+
+        async def close_once_open():
+            await opening._mounted_event.wait()
+            if self.screen is opening:
+                await close()
+
+        return AwaitComplete(close_once_open())
 
     def _remember_good_config(self):
         from .. import repair
