@@ -30,6 +30,13 @@ def _probe_wanted() -> bool:
     return True
 
 
+def _kitty_like() -> bool:
+    env = os.environ
+    return bool(
+        env.get("KITTY_WINDOW_ID") or env.get("GHOSTTY_RESOURCES_DIR") or env.get("TERM", "").startswith("xterm-kitty")
+    )
+
+
 def _windows_safe_read(fd, length, timeout=None):
     """textual_image's own windows reader waits on the raw console handle and then does an untimed
     os.read() - the handle wakes on ANY queued input record (a resize, a focus change), not just the
@@ -64,9 +71,8 @@ if _probe_wanted():
             _patch_windows_probe()
         import textual_image._terminal as _probe
 
-        # a reply that comes after we stopped listening is read as keypresses, so wait long enough for a busy machine.
-        # it only costs time on a terminal that never answers
-        _probe._PROBE_TIMEOUT = 0.7 if sys.platform == "win32" else 5.0
+        # kitty and ghostty always answer, just late on a busy machine, and a reply nobody waits for ends up as keypresses
+        _probe._PROBE_TIMEOUT = 5.0 if _kitty_like() else 0.7
         from textual_image._terminal import get_cell_size
         from textual_image.renderable import Image as _Renderable
         from textual_image.renderable import SixelImage, TGPImage
@@ -157,10 +163,7 @@ def available() -> bool:
 def underlay_ok() -> bool:
     if not (_GRAPHICS and _TGP):
         return False
-    env = os.environ
-    return bool(
-        env.get("KITTY_WINDOW_ID") or env.get("GHOSTTY_RESOURCES_DIR") or env.get("TERM", "").startswith("xterm-kitty")
-    )
+    return _kitty_like()
 
 
 def _stable_render(self):
