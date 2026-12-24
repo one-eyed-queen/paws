@@ -64,7 +64,7 @@ def search_store(term: str, *, cc: str = "us", l: str = "en") -> list[GameInfo]:
     try:
         data = get_json(url)
     except (OSError, ValueError, SourceError) as e:
-        raise SourceError(f"store search failed: {e}")
+        raise SourceError(f"store search failed: {e}") from e
     out = []
     for it in data.get("items", []):
         if not it.get("id"):
@@ -162,7 +162,7 @@ def from_store(appid: str) -> GameInfo:
     try:
         data = get_json(f"https://store.steampowered.com/api/appdetails?appids={appid}&cc=us&l=en")
     except (OSError, ValueError, SourceError) as e:
-        raise SourceError(f"store lookup failed: {e}")
+        raise SourceError(f"store lookup failed: {e}") from e
     # steam's own key isn't always the appid we asked for (it can point at a linked app, e.g. a beta branch);
     # a single-appid request is always exactly one entry, so take that instead of assuming the key
     app = next(iter(data.values()), {})

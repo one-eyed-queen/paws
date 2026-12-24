@@ -64,7 +64,7 @@ def launch(steam: SteamInstall | None, sls: SlsInstall | None, *args: str, wait:
         with open(os.devnull, "w") as dn:
             subprocess.Popen(command, env=env, stdout=dn, stderr=dn, **detach)
     except FileNotFoundError:
-        raise SteamError(f"steam binary not found: {command[0]}")
+        raise SteamError(f"steam binary not found: {command[0]}") from None
     if wait:
         time.sleep(wait)
 

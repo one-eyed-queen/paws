@@ -407,9 +407,9 @@ def rollback(steam: SteamInstall | None, build: Build, progress=None, timeout: f
         with open(os.devnull, "w") as dn:
             subprocess.run(command, env=env, stdout=dn, stderr=dn, timeout=timeout, check=False)
     except subprocess.TimeoutExpired:
-        raise TinkerError(f"steam's updater was still going after {int(timeout // 60)} min, check it and try again")
+        raise TinkerError(f"steam's updater was still going after {int(timeout // 60)} min, check it and try again") from None
     except FileNotFoundError:
-        raise TinkerError(f"steam binary not found: {command[0]}")
+        raise TinkerError(f"steam binary not found: {command[0]}") from None
     finally:
         relay.shutdown()
         relay.server_close()

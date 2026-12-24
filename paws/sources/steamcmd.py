@@ -36,7 +36,7 @@ def from_steamcmd(appid: str) -> GameInfo:
     try:
         data = get_json(f"https://api.steamcmd.net/v1/info/{appid}")
     except (OSError, ValueError, SourceError) as e:
-        raise SourceError(f"steamcmd lookup failed: {e}")
+        raise SourceError(f"steamcmd lookup failed: {e}") from e
     app = data.get("data", {}).get(str(appid), {})
     if not app:
         raise SourceError(f"steamcmd: app {appid} not found")
