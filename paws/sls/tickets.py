@@ -155,15 +155,6 @@ def _split_encrypted(payload: str) -> tuple[bytes, bool]:
     return raw, False
 
 
-def is_wrapped(payload: str) -> bool:
-    """is this already the response SLSsteam's cache parses (rather than a bare ticket from GBE)"""
-    try:
-        _raw, wrapped = _split_encrypted(payload)
-    except (ValueError, binascii.Error):
-        return False
-    return wrapped
-
-
 def needs_wrap(payload: str) -> bool:
     """a bare encrypted app ticket that SLSsteam would misread as a failed response"""
     try:

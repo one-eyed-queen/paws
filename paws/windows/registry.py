@@ -113,18 +113,6 @@ def ifeo_debugger(image: str = "steam.exe") -> tuple[str, str] | None:
     return None
 
 
-def set_ifeo_debugger(command: str, image: str = "steam.exe", hive: str = "HKEY_CURRENT_USER") -> bool:
-    """point an image at a launcher. HKCU needs no admin. True when something changed"""
-    if winreg is None:
-        raise OSError("not on windows")
-    current = ifeo_debugger(image)
-    if current is not None and current[0] == hive and current[1] == command:
-        return False
-    with winreg.CreateKeyEx(getattr(winreg, hive), rf"{IFEO}\{image}", 0, winreg.KEY_SET_VALUE) as k:
-        winreg.SetValueEx(k, "Debugger", 0, winreg.REG_SZ, command)
-    return True
-
-
 def clear_ifeo_debugger(image: str = "steam.exe", hive: str | None = None) -> list[str]:
     """take the debugger back off an image. hive=None clears every hive paws can write.
     Returns the hives it actually cleared - one it can't write (HKLM without admin) is left

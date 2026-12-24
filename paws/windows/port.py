@@ -79,10 +79,6 @@ def blocked(what: str | None = None):
     )
 
 
-def unsupported(what: str | None = None):
-    raise blocked(what)
-
-
 def label(port: str | None) -> str:
     """'Crack Steam' for 'cracksteam', the same name everywhere it's shown"""
     return PORT_TITLES.get(port or "", port or "windows port")

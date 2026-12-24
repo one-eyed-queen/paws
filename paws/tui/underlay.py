@@ -5,7 +5,6 @@ import base64
 import itertools
 import os
 import time
-import zlib
 from random import randint
 
 from textual.screen import ModalScreen
@@ -38,33 +37,6 @@ def wanted() -> bool:
     if env.get("TMUX") or env.get("STY") or env.get("SSH_CONNECTION") or env.get("SSH_TTY"):
         return False
     return True
-
-
-def transmit_sequence(
-    image_id: int,
-    data: bytes,
-    size: tuple[int, int],
-    cols: int,
-    rows: int,
-    *,
-    x: int = 0,
-    y: int = 0,
-    z: int = Z_BG,
-    alpha: bool = False,
-) -> str:
-    payload = base64.b64encode(zlib.compress(data, 1)).decode()
-    w, h = size
-    pixel_format = 32 if alpha else 24
-    chunks = [payload[i : i + 4096] for i in range(0, len(payload), 4096)] or [""]
-    parts = []
-    for n, chunk in enumerate(chunks):
-        more = 1 if n < len(chunks) - 1 else 0
-        if n == 0:
-            ctrl = f"a=T,f={pixel_format},s={w},v={h},o=z,i={image_id},p=1,c={cols},r={rows},z={z},C=1,q=2,m={more}"
-        else:
-            ctrl = f"m={more},q=2"
-        parts.append(f"\x1b_G{ctrl};{chunk}\x1b\\")
-    return f"\x1b7\x1b[{y + 1};{x + 1}H" + "".join(parts) + "\x1b8"
 
 
 def transmit_png(

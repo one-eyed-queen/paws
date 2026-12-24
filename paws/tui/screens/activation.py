@@ -17,7 +17,7 @@ from ...sls import tickets
 from ...util import clipboard
 from ..widgets.footer import FooterHelp
 from ..widgets.header import AppHeader
-from ..widgets.modals import Confirm, ModalInfo, ModalInput, ModalPaste, ModalPick
+from ..widgets.modals import Confirm, ModalInfo, ModalInput, ModalPaste
 
 HOW = (
     "[b #ffffff]what Make tickets does[/]\n\n"
