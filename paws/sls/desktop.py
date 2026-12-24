@@ -126,8 +126,8 @@ def write_launcher(sls_dir: Path) -> list[Path]:
     if wrote:
         try:
             subprocess.run(["update-desktop-database", str(apps)], capture_output=True)
-        except Exception:
-            pass
+        except OSError:
+            pass  # not installed: the desktop notices the new entry by itself, just later
     return targets
 
 
