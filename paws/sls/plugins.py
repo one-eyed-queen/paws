@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import hashlib
+import json
+import os
 import re
+import time
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -286,8 +290,6 @@ def live_files() -> list[Path]:
 
 def _facts(path: Path) -> tuple[frozenset[str], tuple[str, ...], bool, str]:
     """(config keys it reads, its byte patterns, whether it does downloads, sha256), remembered per file version"""
-    import hashlib
-
     stamp = (str(path), path.stat().st_mtime_ns)
     if stamp not in _FACTS:
         raw = path.read_bytes()
@@ -377,8 +379,6 @@ def bundled_download() -> bytes | None:
     a windows checkout with core.autocrlf hands the .lua over with CRLF, which changes its
     sha256 without changing a single line of lua. compare (and install) the LF form, the one
     the hash was pinned on"""
-    import hashlib
-
     try:
         raw = BUNDLED.read_bytes()
     except OSError:
@@ -423,8 +423,6 @@ def fetch_download(entry: dict | None = None) -> bytes:
 
 def installed_matches(entry: dict) -> bool:
     """whether the one live downloader is the selected plugin"""
-    import hashlib
-
     found = downloader_files()
     if len(found) != 1:
         return False
@@ -435,7 +433,7 @@ def installed_matches(entry: dict) -> bool:
 
 
 def _plugin_name(entry: dict | None) -> str:
-    """the file name the collection gives the downloader (owl.lua), so the folder matches the repo"""
+    """the file name the collection gives the downloader, so the folder matches the repo"""
     name = str((entry or {}).get("file") or DOWNLOAD)
     name = Path(name).name
     if not name.lower().endswith(".lua") or name in (".", ".."):
@@ -496,8 +494,6 @@ def collection_plugins(refresh: bool = False) -> list[dict]:
 
 
 def _write_plugin(folder: Path, name: str, data: bytes) -> Path:
-    import os
-
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(folder, 0o700)
     target = folder / name
@@ -506,6 +502,32 @@ def _write_plugin(folder: Path, name: str, data: bytes) -> Path:
     os.chmod(part, 0o600)
     part.replace(target)
     return target
+
+
+def _set_aside(paths: list[Path]) -> list[str]:
+    """move live plugins to plugins-disabled, where SLSsteam doesn't look. never deleted"""
+    if not paths:
+        return []
+    folder = disabled_dir()
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(folder, 0o700)
+    moved = []
+    for path in paths:
+        target = folder / path.name
+        path.replace(target)
+        moved.append(str(target))
+    return moved
+
+
+def _replaced_by(entry: dict) -> list[Path]:
+    """live copies of this plugin under a name it had before"""
+    return [path for path in live_files() if path.stem in entry.get("replaces", []) and path.name != entry["file"]]
+
+
+def update_renamed(refresh: bool = False) -> list[str]:
+    """swap installed optional plugins that were renamed in the collection for their new file"""
+    entries = [entry for entry in collection_plugins(refresh=refresh) if _replaced_by(entry)]
+    return [install_collection(entry["name"])["name"] for entry in entries]
 
 
 def install_collection(name: str, refresh: bool = False) -> dict:
@@ -521,6 +543,7 @@ def install_collection(name: str, refresh: bool = False) -> dict:
         _steam_closed()
     data = pm.fetch(entry)
     target = _write_plugin(plugins_dir(), entry["file"], data)
+    set_aside = _set_aside(_replaced_by(entry))
     return {
         "ok": True,
         "name": entry["name"],
@@ -529,6 +552,7 @@ def install_collection(name: str, refresh: bool = False) -> dict:
         "steam_arch": entry.get("steam_arch"),
         "sha256": entry["sha256"],
         "source": "remote",
+        "set_aside": set_aside,
     }
 
 
@@ -561,9 +585,6 @@ def install_download(data: bytes | None = None, entry: dict | None = None, dropp
 
     DisableUpdates makes SLSsteam fail IClientAppManager::GetUpdateInfo for every AdditionalApps game. that's where
     steam's ui gets a download's size and progress, so with it on the game shows 0 B next to its bar"""
-    import hashlib
-    import os
-
     from .. import config
     from ..steam import is_running
 
@@ -615,18 +636,10 @@ def install_download(data: bytes | None = None, entry: dict | None = None, dropp
     target_name = _plugin_name(entry)
     parked = disabled_dir() / target_name
     if parked.is_file():
+        backup_file(parked)  # can be someone else's downloader that was set aside under this name
         parked.unlink()
-    # one downloader only. an old download.lua, or a hand-copied owl.lua, would hook the same functions a second
-    # time, so anything else that does downloads is set aside (never deleted: plugins-disabled keeps it)
-    duplicates = [p for p in downloader_files() if p.name != target_name]
-    set_aside = []
-    if duplicates:
-        disabled_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
-        os.chmod(disabled_dir(), 0o700)
-    for path in duplicates:
-        moved = disabled_dir() / path.name
-        path.replace(moved)
-        set_aside.append(str(moved))
+    # one downloader only: a second one under another name would hook the same functions twice
+    set_aside = _set_aside([p for p in downloader_files() if p.name != target_name])
     target = folder / target_name
     part = folder / (target_name + ".part")
     part.write_bytes(data)
@@ -666,18 +679,12 @@ def install_download(data: bytes | None = None, entry: dict | None = None, dropp
 
 
 def remove_download() -> dict:
-    """every live downloader (owl.lua, an old download.lua) goes to plugins-disabled, the same as Enable/Disable
-    does, so it can come back"""
+    """every live downloader goes to plugins-disabled, the same as Enable/Disable does, so it can come back"""
     _steam_closed()
     found = downloader_files()
     if not found:
         return {"ok": True, "removed": None}
-    disabled_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
-    moved = []
-    for path in found:
-        target = disabled_dir() / path.name
-        path.replace(target)
-        moved.append(str(target))
+    moved = _set_aside(found)
     return {"ok": True, "removed": moved[-1], "removed_all": moved}
 
 
@@ -691,9 +698,6 @@ SYNC_MIN_SECONDS = 60.0
 
 
 def _sync_due() -> bool:
-    import json
-    import time
-
     from .. import settings
 
     try:
@@ -709,9 +713,6 @@ def _sync_due() -> bool:
 
 
 def _sync_done() -> None:
-    import json
-    import time
-
     try:
         SYNC_STATE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         SYNC_STATE.write_text(json.dumps({"checked": time.time()}))
@@ -748,12 +749,14 @@ def sync_download(refresh: bool = False) -> dict | None:
 
 def maybe_sync_download(refresh: bool = False) -> dict | None:
     """sync_download, at most once per update interval. PAWS_NO_PLUGIN_SYNC (or a non-tty) turns it off"""
-    import os
-
     if os.environ.get("PAWS_NO_PLUGIN_SYNC"):
         return None
     if not _sync_due():
         return None
     result = sync_download(refresh=refresh)
+    try:
+        update_renamed()
+    except (SlsError, OSError, ValueError, KeyError):
+        pass  # steam is running or we're offline: the next check gets it
     _sync_done()
     return result

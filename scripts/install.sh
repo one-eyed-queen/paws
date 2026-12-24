@@ -173,7 +173,7 @@ elif [ "$DRY" = 1 ]; then
     run "$BIN/paws" plugins download
 else
     if "$BIN/paws" plugins download >/dev/null 2>&1; then
-        step_ok "owl.lua"
+        step_ok "download.lua"
     else
         step_note "not added now, run \`paws plugins download\` later (steam may need closing)"
     fi

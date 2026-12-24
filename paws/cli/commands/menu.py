@@ -11,7 +11,7 @@ def add_parser(subparsers, common):
 
 
 def _sync_plugin(splash=None) -> None:
-    """keep the SLSsteam downloader (owl.lua) in step with the collection. best effort: the menu always opens"""
+    """keep the download plugin in step with the collection. best effort: the menu always opens"""
     try:
         from ...sls import plugins
 
