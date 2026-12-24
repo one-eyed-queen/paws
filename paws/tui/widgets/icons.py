@@ -34,6 +34,8 @@ PLAIN = {
     "banner": "▨",
     "games": "♦",
     "tinker": "⚙",
+    "cloud": "☁",
+    "card": "▤",
 }
 
 # even the plain set is unicode: a console that can't encode it gets letters nobody has to have a font for
@@ -59,6 +61,8 @@ ASCII = {
     "banner": "#",
     "games": "o",
     "tinker": "@",
+    "cloud": "~",
+    "card": "$",
 }
 
 MODES = ("nerd", "plain", "ascii", "none")
