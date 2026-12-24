@@ -62,7 +62,6 @@ class QuickActivateScreen(Screen):
         for name in ("#b-qini", "#b-qzip", "#b-qcode"):
             self.query_one(name, Button).disabled = not on
 
-    # ---- receive -------------------------------------------------------------------------------
     @on(Button.Pressed, "#b-qrecv")
     def _receive_pressed(self):
         self.app.push_screen(
@@ -144,7 +143,6 @@ class QuickActivateScreen(Screen):
         ok = clipboard.copy(code)
         self._say(f"{'copied' if ok else 'copy failed'}: code for {self._appid} ({len(code)} chars)")
 
-    # ---- send ----------------------------------------------------------------------------------
     @on(Button.Pressed, "#b-qsend")
     def _send_pressed(self):
         from ...steam.library import installed_games, owned_appids

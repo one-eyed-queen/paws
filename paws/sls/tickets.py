@@ -94,7 +94,7 @@ def validate_payload(payload: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9+/=]+", p)) and len(p) % 4 == 0
 
 
-# ---- the two wrappers around the same encrypted app ticket -------------------------------------
+# the two wrappers around the same encrypted app ticket
 # SLSsteam's cache holds the serialized CMsgClientRequestEncryptedAppTicketResponse
 # (app_id, eresult, encrypted_app_ticket): its recvEncryptedAppTicket does msg.SerializeAsString()
 # and later msg.ParseFromString(file). GBE's configs.user.ini and steam-ticket-generator hold the

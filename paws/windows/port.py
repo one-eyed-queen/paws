@@ -84,9 +84,6 @@ def label(port: str | None) -> str:
     return PORT_TITLES.get(port or "", port or "windows port")
 
 
-# --------------------------------------------------------------------------- locating
-
-
 def _steam_root(st=None) -> Path | None:
     from ..steam.find import find_steam
 
@@ -383,9 +380,6 @@ def status(st=None, check_latest: bool = False) -> dict:
     }
 
 
-# --------------------------------------------------------------------------- versions
-
-
 def latest_asset(timeout: float = 15.0) -> tuple[str, str] | None:
     """(filename, version) for the newest installer in the repo, or None when github can't be reached"""
     request = urllib.request.Request(HUB_CAP_CONTENTS_API, headers={"User-Agent": "paws"})
@@ -427,9 +421,6 @@ def _marker() -> Path | None:
     from ..paths import default_config_dir
 
     return Path(default_config_dir()) / "hubcaptools-version"
-
-
-# --------------------------------------------------------------------------- install
 
 
 def download_installer(dest_dir: Path, progress=None, timeout: float = 30.0) -> Path | None:

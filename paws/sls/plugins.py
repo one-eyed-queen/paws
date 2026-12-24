@@ -260,7 +260,7 @@ def export_plugin(name: str, dest_dir: Path) -> Path:
     return target
 
 
-# ---- the download plugin ----------------------------------------------------------------------
+# the download plugin
 # a plugin can read config keys the .so never does, and that's how the public build downloads. download.lua does what
 # private builds do natively: it puts AdditionalDepots into package 0 so steam counts those depots as yours, hands
 # steam the DecryptionKeys when it asks its config store for a depot key, and fetches the manifest request code valve
@@ -688,7 +688,7 @@ def remove_download() -> dict:
     return {"ok": True, "removed": moved[-1], "removed_all": moved}
 
 
-# ---- keeping it in step with the collection ---------------------------------------------------
+# keeping it in step with the collection
 # the downloader lives in someone else's repo (paws-plugins) and gets new builds when steam updates. checking on
 # every start would hit the network for nothing most of the time, so the check is throttled by the same
 # update_interval_min the paws update uses. PAWS_NO_PLUGIN_SYNC turns it off.

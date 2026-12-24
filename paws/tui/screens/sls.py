@@ -207,7 +207,7 @@ class SlsScreen(Screen):
             else:
                 self.set_out("nothing to uninstall")
 
-    # ---- what are we installing? ------------------------------------------------------------
+    # what are we installing?
     # every option is an SLSsteam build, so this is one question with one answer per product.
     # the OS decides which are offered: the linux ones can't run on windows and vice versa, so
     # they're shown greyed out with the reason rather than hidden - you can see the whole family

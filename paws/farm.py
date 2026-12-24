@@ -85,7 +85,6 @@ def drops(steam_id: str | None = None) -> list[dict]:
     return parse_badges(text)
 
 
-# ---- the plugin's files -----------------------------------------------------------------------
 def cache_dir() -> Path | None:
     from .sls.tickets import cache_dir as sls_cache
 
@@ -147,7 +146,6 @@ def plugin_status() -> dict:
     return out
 
 
-# ---- state ------------------------------------------------------------------------------------
 def load_state() -> dict:
     try:
         data = json.loads(STATE.read_text())

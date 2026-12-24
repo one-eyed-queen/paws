@@ -65,7 +65,6 @@ class FarmScreen(Screen):
         except ValueError:
             return 30.0
 
-    # ---- the list ------------------------------------------------------------------------------
     @work(thread=True, exclusive=True, group="farm-drops")
     def _load_drops(self):
         # the SLSsteam plugin first: it asks steam which library apps the account owns, so it's exact
@@ -159,7 +158,6 @@ class FarmScreen(Screen):
         table.update_cell_at((row, 0), "✓" if appid in self._picked else "")
         self._show_row(row)
 
-    # ---- farming -------------------------------------------------------------------------------
     @on(Button.Pressed, "#b-farm-start")
     def _start(self):
         if farm.load_state().get("running"):

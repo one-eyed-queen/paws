@@ -96,7 +96,7 @@ def add_to_machine_path(folder: str) -> bool:
     return True
 
 
-# ---- image file execution options: how a launcher becomes steam.exe without touching it ----
+# image file execution options: how a launcher becomes steam.exe without touching it
 # HKCU works for this user without admin, HKLM is every user (needs admin). Both are read,
 # HKCU first, because a per-user launcher is what the ports set up by default.
 

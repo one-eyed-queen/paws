@@ -27,7 +27,7 @@ say() { printf '%s\n' "$*"; }
 die() { printf '\n  %sx%s paws installer: %s\n' "$RED" "$RESET" "$*" >&2; exit 1; }
 run() { if [ "$DRY" = 1 ]; then say "  would run: $*"; else "$@"; fi; }
 
-# ---- how the installer looks ------------------------------------------------------------------
+# how the installer looks
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
     BOLD=$(printf '\033[1m')
     DIM=$(printf '\033[2m')
@@ -82,7 +82,7 @@ done
 [ -f "$SRC/pyproject.toml" ] || die "run this from a paws checkout ($SRC has no pyproject.toml)"
 [ "$(id -u)" -ne 0 ] || die "run it as your normal user, not root (paws lives in your home)"
 
-# ---- a python that's new enough (3.9+) ----------------------------------------------------------
+# a python that's new enough (3.9+)
 py_ok() { "$1" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; }
 
 if [ -z "$PYTHON" ]; then
@@ -93,7 +93,7 @@ fi
 [ -n "$PYTHON" ] || die "need python 3.9 or newer. install one with your package manager (python3, or python3.11 on older distros)"
 py_ok "$PYTHON" || die "$PYTHON is older than 3.9"
 
-# ---- header + what's about to happen ------------------------------------------------------------
+# header + what's about to happen
 printf '\n  %s%spaws%s %s%s%s SLSsteam manager installer\n' "$BOLD" "$CYAN" "$RESET" "$DIM" "$BULLET" "$RESET"
 rule 50
 say "  no root needed $BULLET everything stays in your home"
@@ -119,7 +119,7 @@ command -v git >/dev/null 2>&1 || kv note "git isn't installed, \`paws update\` 
 VENV="$PREFIX/venv"
 printf '\n'
 
-# ---- 1. the private environment ------------------------------------------------------------------
+# 1. the private environment
 step_begin 1 5 environment
 if [ "$DRY" = 1 ]; then
     run mkdir -p "$PREFIX" "$BIN"
@@ -135,7 +135,7 @@ else
     step_ok
 fi
 
-# ---- 2. paws itself ------------------------------------------------------------------------------
+# 2. paws itself
 step_begin 2 5 install
 if [ "$TYPE" = riced ]; then SPEC="$SRC[riced]"; else SPEC="$SRC"; fi
 if [ "$DRY" = 1 ]; then
@@ -152,7 +152,7 @@ else
     step_ok
 fi
 
-# ---- 3. the command + the desktop bits -------------------------------------------------------------
+# 3. the command + the desktop bits
 step_begin 3 5 command
 if [ "$DRY" = 1 ]; then
     run ln -sf "$VENV/bin/paws" "$BIN/paws"
@@ -163,7 +163,7 @@ fi
 if [ "$DESKTOP" = 1 ]; then run "$BIN/paws" desktop; fi
 if [ "$ALIAS" = 1 ]; then run "$BIN/paws" alias --install; fi
 
-# ---- 4. the download plugin ---------------------------------------------------------------------
+# 4. the download plugin
 # it runs inside steam, so it can't affect this session. if steam is up and Plugins is already on, or we're offline
 # on a 64-bit client, the command says why; the install still succeeds and `paws plugins download` retries later.
 step_begin 4 5 downloader
@@ -179,7 +179,7 @@ else
     fi
 fi
 
-# ---- 5. the look --------------------------------------------------------------------------------
+# 5. the look
 step_begin 5 5 look
 if [ "$DRY" = 1 ]; then
     run "$BIN/paws" settings type "$TYPE"
@@ -198,7 +198,7 @@ if [ "$FONT" = 1 ]; then
     if [ "$DRY" = 1 ]; then sh "$SRC/scripts/install-font.sh" --dry-run; else sh "$SRC/scripts/install-font.sh" || true; fi
 fi
 
-# ---- done ----------------------------------------------------------------------------------------
+# done
 printf '\n'
 rule 50
 if [ "$DRY" = 1 ]; then

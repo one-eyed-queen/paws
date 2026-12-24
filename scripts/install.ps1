@@ -33,7 +33,7 @@ if ($Help) { Get-Content $PSCommandPath | Select-Object -Skip 1 -First 9 | ForEa
 $Src = Split-Path -Parent $PSScriptRoot
 if (-not (Test-Path (Join-Path $Src "pyproject.toml"))) { Die "run this from a paws checkout ($Src has no pyproject.toml)" }
 
-# ---- a python that's new enough (3.10+) -------------------------------------------------------------
+# a python that's new enough (3.10+)
 function PyOk($cmd, $extra) {
     try { & $cmd @extra -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" 2>$null; return $LASTEXITCODE -eq 0 } catch { return $false }
 }
@@ -64,14 +64,14 @@ if (-not $Type -and -not $DryRun) {
 }
 if (-not $Type) { $Type = "riced" }
 
-# ---- the private environment ----------------------------------------------------------------------
+# the private environment
 if (-not $DryRun) { New-Item -ItemType Directory -Force -Path $Prefix | Out-Null }
 Run $Python ($PyArgs + @("-m", "venv", $Venv))
 $Spec = if ($Type -eq "riced") { "$Src[riced]" } else { $Src }
 Run $VenvPy @("-m", "pip", "install", "--quiet", "--disable-pip-version-check", $Spec)
 if ($Type -eq "minimal") { Push-Location $env:SystemDrive\; Run $VenvPy @("-m", "paws.riced", "prune"); Pop-Location }
 
-# ---- start menu + PATH (nothing here opens a window) ------------------------------------------------
+# start menu + PATH (nothing here opens a window)
 if (-not $NoDesktop) { Run $Paws @("desktop") }
 if (-not $NoAlias) { Run $Paws @("alias", "--install") }
 

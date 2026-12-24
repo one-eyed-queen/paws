@@ -255,8 +255,7 @@ def colour_depth(env: Mapping[str, str] | None = None) -> str:
     return "16"
 
 
-# ---- pictures: what this terminal can actually draw -------------------------------------------------
-#
+# pictures: what this terminal can actually draw
 # the ladder, best first: kitty graphics -> iTerm2 inline images -> sixel -> unicode half-blocks.
 # kitty and iTerm2 are proven by the environment (a terminal that speaks them says so); sixel has no
 # env var that tells the truth, so the terminal itself is asked (DA1) with a hard timeout, and a
