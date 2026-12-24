@@ -1136,3 +1136,83 @@ HomeScreen Toast {
 HomeScreen ToastHolder {
     align-horizontal: left;
 }
+
+#cloud-target-row {
+    height: 5;
+    margin: 1 2 0 2;
+    align: left middle;
+}
+#cloud-target-label {
+    width: auto;
+    margin: 0 1 0 0;
+    padding: 1 0;
+}
+#in-cloud-target {
+    width: 1fr;
+    margin: 0 1 0 0;
+}
+#cloud-games {
+    height: 1fr;
+    margin: 1 2 0 2;
+}
+.cloud-row {
+    height: 3;
+}
+.cloud-row Switch {
+    margin: 0 1 0 0;
+}
+.cloud-name {
+    width: 1fr;
+    padding: 1 0;
+}
+.cloud-target {
+    width: 14;
+    padding: 1 0;
+}
+#cloud-out, #farm-out, #quick-out {
+    height: auto;
+    margin: 1 2 0 2;
+}
+
+#farm-split {
+    height: 1fr;
+    margin: 1 2 0 2;
+}
+#farm-table {
+    width: 1fr;
+    height: 1fr;
+    margin: 0 1 0 0;
+}
+#farm-detail {
+    width: 38;
+    height: 1fr;
+}
+#farm-info {
+    height: auto;
+}
+#farm-actions {
+    height: 3;
+    margin: 1 2 0 2;
+}
+#in-farm-minutes {
+    width: 1fr;
+    margin: 0 1 0 0;
+}
+
+#quick-actions {
+    height: auto;
+    margin: 1 2 0 2;
+}
+#quick-actions Button {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+}
+#quick-help {
+    height: auto;
+    margin: 1 2 0 2;
+}
+#quick-table {
+    height: 1fr;
+    margin: 1 2 0 2;
+}

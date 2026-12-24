@@ -34,8 +34,8 @@ class QuickActivateScreen(Screen):
         with Horizontal(id="quick-actions"):
             yield Button("Receive a code", id="b-qrecv", variant="primary")
             yield Button("Send a code", id="b-qsend")
-            yield Button("Copy user.ini", id="b-qini", disabled=True)
-            yield Button("Save SLS zip", id="b-qzip", disabled=True)
+            yield Button("Copy ini", id="b-qini", disabled=True)
+            yield Button("Save zip", id="b-qzip", disabled=True)
             yield Button("Copy code", id="b-qcode", disabled=True)
         yield Static(
             "[#9db0e0]receive: paste a paws. code - it goes straight into SLSsteam's cache and you can copy the config.\n"
@@ -101,7 +101,7 @@ class QuickActivateScreen(Screen):
         self._enable(bool(appid and any(t.encrypted for t in saved)))
         self._say(
             f"[#5ff0a0]received[/]  appid [b]{appid}[/]  ·  uid [b]{uid}[/]\n{rows}\n"
-            "[#9db0e0]they're in SLSsteam's cache now. Copy user.ini if you need the GBE config, or Save SLS zip "
+            "[#9db0e0]they're in SLSsteam's cache now. Copy ini if you need the GBE config, or Save zip "
             "to keep both files in one archive.[/]"
         )
 
