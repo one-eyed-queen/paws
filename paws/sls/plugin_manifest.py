@@ -134,11 +134,12 @@ def validate(manifest: object) -> dict:
             for field in ("version", "desc", "role"):
                 if field in entry and not isinstance(entry[field], str):
                     raise SlsError(f"a plugin collection entry has a bad {field}")
-            replaces = entry.get("replaces", [])
-            if not isinstance(replaces, list) or not all(
-                isinstance(old, str) and COLLECTION_NAME.fullmatch(old) for old in replaces
-            ):
-                raise SlsError("a plugin collection entry has a bad replaces list")
+            for field in ("replaces", "requires"):
+                names = entry.get(field, [])
+                if not isinstance(names, list) or not all(
+                    isinstance(other, str) and COLLECTION_NAME.fullmatch(other) for other in names
+                ):
+                    raise SlsError(f"a plugin collection entry has a bad {field} list")
     return manifest
 
 

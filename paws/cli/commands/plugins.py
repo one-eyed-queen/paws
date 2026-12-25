@@ -106,6 +106,8 @@ def _available(args) -> int:
 def _install(args) -> int:
     result = plugins.install_collection(args.name, refresh=args.refresh)
     text = f"installed {result['name']} {result['version']} -> {result['path']}"
+    if result["requires"]:
+        text += f"\nand what it needs: {', '.join(result['requires'])}"
     print(json.dumps(result) if args.json else text)
     return 0
 

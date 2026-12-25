@@ -285,7 +285,8 @@ class PluginsScreen(Screen):
         if isinstance(result, Exception):
             self.refresh_list(f"[#ff7a8a]{result}[/]")
             return
-        self.refresh_list(f"[#5ff0a0]installed {result['name']} {result['version']}[/]: {result['path']}")
+        names = " + ".join([result["name"], *result["requires"]])
+        self.refresh_list(f"[#5ff0a0]installed {names} {result['version']}[/]: {result['path']}")
 
     @on(Button.Pressed, "#b-back")
     def _back(self):

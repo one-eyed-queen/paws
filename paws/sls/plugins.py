@@ -531,7 +531,8 @@ def update_renamed(refresh: bool = False) -> list[str]:
 
 
 def install_collection(name: str, refresh: bool = False) -> dict:
-    """fetch one optional plugin from the public collection, hash-checked, into SLSsteam's live plugins folder"""
+    """fetch one optional plugin and the ones it needs from the public collection, hash-checked, into SLSsteam's
+    live plugins folder"""
     from . import plugin_manifest as pm
 
     _check_arch()
@@ -542,6 +543,9 @@ def install_collection(name: str, refresh: bool = False) -> dict:
     if master_on():
         _steam_closed()
     data = pm.fetch(entry)
+    requires = entry.get("requires", [])
+    for needed in requires:
+        install_collection(needed)
     target = _write_plugin(plugins_dir(), entry["file"], data)
     set_aside = _set_aside(_replaced_by(entry))
     return {
@@ -553,6 +557,7 @@ def install_collection(name: str, refresh: bool = False) -> dict:
         "sha256": entry["sha256"],
         "source": "remote",
         "set_aside": set_aside,
+        "requires": requires,
     }
 
 
